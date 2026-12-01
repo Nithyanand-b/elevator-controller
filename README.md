@@ -1,6 +1,6 @@
-# 4-Floor Elevator Controller (FSM)
+# Elevator Controller Design
 
-A Moore FSM lift for 4 floors (GND to 3), written in Verilog and simulated in QuestaSim.
+A custom elevator controller (Moore FSM), written in Verilog and simulated in QuestaSim.
 
 Full report: [Elevator_Report.pdf](docs/report/Elevator_Report.pdf)
 
