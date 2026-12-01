@@ -1,0 +1,10 @@
+work/
+transcript
+*.wlf
+*.vcd
+*.mpf
+*.mti
+*.aux
+*.log
+*.out
+*.synctex.gz

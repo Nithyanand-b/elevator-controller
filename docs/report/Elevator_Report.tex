@@ -1,0 +1,133 @@
+\documentclass[11pt]{article}
+% ============================================================================
+%  4-Floor Elevator Controller (FSM) - project report
+%  Same look as the CMOS Unit notes: navy title bars, simple tables.
+% ============================================================================
+\usepackage[a4paper,margin=1.6cm,top=1.8cm,bottom=1.6cm]{geometry}
+\usepackage{mathpazo}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{inconsolata}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{array}
+\usepackage{needspace}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\graphicspath{{../images/}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+
+\definecolor{navy}{RGB}{31,51,94}
+\definecolor{why}{RGB}{205,95,0}
+\definecolor{bad}{RGB}{200,30,30}
+\definecolor{kw}{RGB}{0,51,160}
+\definecolor{cm}{RGB}{0,120,60}
+\definecolor{codebg}{RGB}{247,248,252}
+
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\lhead{\small 4-Floor Elevator Controller (FSM)}
+\rhead{\small \rightmark}
+\cfoot{\small\thepage}
+
+\newcommand{\sect}[1]{\par\vspace{14pt}\needspace{0.3\textheight}\markright{#1}%
+  \noindent\colorbox{navy}{\parbox{\dimexpr\linewidth-2\fboxsep}{\color{white}\large\bfseries #1}}\par\vspace{6pt}}
+\newcommand{\sub}[1]{\par\vspace{6pt}\needspace{8\baselineskip}{\large\bfseries #1}\par\vspace{2pt}}
+\newcommand{\tw}[1]{\texttt{#1}}
+\newcommand{\shot}[1]{\begin{center}\includegraphics[width=\linewidth]{#1}\end{center}}
+\newenvironment{pts}{\begin{center}\small\renewcommand{\arraystretch}{1.4}\begin{tabular}{|>{\raggedright\arraybackslash}p{3.6cm}|>{\raggedright\arraybackslash}p{12.4cm}|}\hline\textbf{Point} & \textbf{Meaning in simple words}\\ \hline}{\end{tabular}\end{center}}
+\newtcolorbox{tipbox}[1][Remember]{colback=yellow!7,colframe=orange!70!black,fonttitle=\bfseries,title={#1},boxrule=0.6pt,arc=2pt,left=4pt,right=4pt,top=2pt,bottom=2pt}
+
+\lstdefinelanguage{V}{morekeywords={module,endmodule,input,output,reg,wire,localparam,always,begin,end,if,else,posedge,initial,forever,repeat,wait,timescale},
+  sensitive=true, morecomment=[l]{//}, morestring=[b]"}
+\lstset{language=V, basicstyle=\ttfamily\small, keywordstyle=\color{kw}\bfseries, commentstyle=\color{cm}\itshape,
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=6pt, columns=fullflexible, keepspaces=true, breaklines=true,
+  backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{navy!40}, xleftmargin=14pt, framexleftmargin=14pt}
+
+\begin{document}
+
+\markright{Overview}
+\noindent\colorbox{navy}{\parbox{\dimexpr\linewidth-2\fboxsep}{\color{white}\Large\bfseries 4-Floor Elevator Controller\hfill\normalsize Moore FSM in Verilog}}\par\vspace{6pt}
+\textbf{Tools:} Verilog, Siemens QuestaSim 2024.1.\qquad \textbf{Files:} \tw{rtl/floor\_elevator.v}, \tw{tb/tb.v}, \tw{sim/run.do}, \tw{sim/wave.do}.
+
+% ------------------------------------------------------------------
+\sect{How the Lift Decides}
+
+\begin{center}
+\begin{tikzpicture}[fl/.style={draw=navy,thick,fill=navy!6,rounded corners=2pt,minimum width=2.4cm,minimum height=0.9cm,font=\small\bfseries},
+  ar/.style={-{Stealth[length=3mm]},thick,navy}]
+\node[fl] (f3) at (0,4.5) {Floor 3};
+\node[fl] (f2) at (0,3.0) {Floor 2};
+\node[fl] (f1) at (0,1.5) {Floor 1};
+\node[fl] (f0) at (0,0)   {GND};
+\foreach \a/\b in {f0/f1,f1/f2,f2/f3} {
+  \draw[ar] ([xshift=-5mm]\a.north) -- ([xshift=-5mm]\b.south);
+  \draw[ar] ([xshift=5mm]\b.south) -- ([xshift=5mm]\a.north);
+}
+\node[font=\small,text=why,align=left,anchor=west] at (2.0,3.8) {going \textbf{up}: one floor per clock\\while someone is waiting \textbf{above}};
+\node[font=\small,text=why,align=left,anchor=west] at (2.0,0.7) {going \textbf{down}: one floor per clock\\while someone is waiting \textbf{below}};
+\draw[thick,bad,-{Stealth[length=2.5mm]}] (f2.west) .. controls +(-1.4,0.5) and +(-1.4,-0.5) .. (f2.west);
+\node[font=\small,text=bad,align=right,anchor=east] at (-2.3,3.0) {\textbf{stop}: inside button\\or call in my direction};
+\end{tikzpicture}
+\end{center}
+
+\begin{pts}
+State & the floor the lift is on (\tw{ps}) and the floor it is heading to (\tw{ns})\\ \hline
+\tw{above} / \tw{below} & is anyone waiting higher / lower than me?\\ \hline
+\tw{dir\_up} & 1 = going up, 0 = going down; flips only when nobody is ahead\\ \hline
+\tw{stop} & while passing a floor: someone inside wants it, or someone there goes my way\\ \hline
+Door & the lift moves only when \tw{door\_close} = 1\\ \hline
+\end{pts}
+
+% ------------------------------------------------------------------
+\sect{The Logic in 4 Steps (every clock)}
+
+\begin{pts}
+1. Remember & \tw{request}, \tw{req\_up}, \tw{req\_down} keep every press: \tw{request <= request | buttons}\\ \hline
+2. Serve & standing at a floor: clear that floor's inside button and the call in my direction; if nobody is ahead, clear both calls here\\ \hline
+3. Choose & standing with the door closed: go to the farthest request in my direction, or turn around\\ \hline
+4. Move & if \tw{stop}: stay here; else if moving and the door is closed: \tw{ps} $\pm 1$\\ \hline
+\end{pts}
+
+\begin{tipbox}[Why remember the buttons?]
+A button is pressed for one clock only. Without memory, a press while the lift is moving is lost. With \tw{request}, \tw{req\_up} and \tw{req\_down}, every press waits until its floor is served.
+\end{tipbox}
+
+% ------------------------------------------------------------------
+\sect{The Verilog Code}
+\lstinputlisting{../../rtl/floor_elevator.v}
+
+% ------------------------------------------------------------------
+\sect{Simulation Results (QuestaSim)}
+
+\sub{1. Going up to floor 3}
+\shot{wave_1_up_to_3.png}
+\begin{pts}
+What I pressed & 3F inside the lift, with the door closed\\ \hline
+What the lift did & picked floor 3 as its target (\tw{ns} = 3), then moved 1, 2, 3, one floor per clock\\ \hline
+At floor 3 & \tw{moving} goes to 0 and the request \tw{1000} is cleared\\ \hline
+\end{pts}
+
+\sub{2. Waiting with the door open, then going down to floor 1}
+\shot{wave_2_down_to_1.png}
+\begin{pts}
+Door open & the lift stays at floor 3, even with a new request waiting\\ \hline
+Door closed & it turns down (\tw{dir\_up} = 0) and goes 3, 2, 1\\ \hline
+At floor 1 & the inside button and the DOWN call at floor 1 are both cleared\\ \hline
+\end{pts}
+
+\sub{3. Stopping on the way}
+\shot{wave_3_stop_on_way.png}
+\begin{pts}
+What I pressed & 2F and 3F inside, and a DOWN call at floor 2\\ \hline
+Going up & the lift stops at floor 2 (\tw{stop} = 1) because someone inside pressed 2, then goes on to 3\\ \hline
+Turning back & nobody is above, so it turns down and stops at floor 2 for the DOWN call\\ \hline
+End & all request registers are back to \tw{0000}\\ \hline
+\end{pts}
+
+\end{document}
