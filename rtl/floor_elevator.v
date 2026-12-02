@@ -87,6 +87,7 @@ module floor_elevator(
                     if (ps < ns ) ps <= ps + 1;
                     if (ps > ns ) ps <= ps - 1;
                  end
+                 
             end
         end
 

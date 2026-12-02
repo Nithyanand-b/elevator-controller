@@ -14,6 +14,8 @@
 \usepackage[most]{tcolorbox}
 \usepackage{listings}
 \usepackage{array}
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=1.4em,itemsep=3pt,topsep=4pt}
 \usepackage{needspace}
 \usepackage{fancyhdr}
 \usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
@@ -76,26 +78,26 @@
 \end{tikzpicture}
 \end{center}
 
-\begin{pts}
-State & the floor the lift is on (\tw{ps}) and the floor it is heading to (\tw{ns})\\ \hline
-\tw{above} / \tw{below} & is anyone waiting higher / lower than me?\\ \hline
-\tw{dir\_up} & 1 = going up, 0 = going down; flips only when nobody is ahead\\ \hline
-\tw{stop} & while passing a floor: someone inside wants it, or someone there goes my way\\ \hline
-Door & the lift moves only when \tw{door\_close} = 1\\ \hline
-\end{pts}
+\begin{itemize}
+  \item \textbf{State}: the floor the lift is on is \tw{ps}. The floor it is going to is \tw{ns}.
+  \item \textbf{\tw{above} / \tw{below}}: is anyone waiting on a higher floor / a lower floor?
+  \item \textbf{\tw{dir\_up}}: 1 means going up, 0 means going down. It changes only when nobody is waiting ahead.
+  \item \textbf{\tw{stop}}: when the lift passes a floor, it stops if someone inside pressed that floor, or someone there wants to go the same way.
+  \item \textbf{Door}: the lift moves only when \tw{door\_close} is 1.
+\end{itemize}
 
 % ------------------------------------------------------------------
 \sect{The Logic in 4 Steps (every clock)}
 
-\begin{pts}
-1. Remember & \tw{request}, \tw{req\_up}, \tw{req\_down} keep every press: \tw{request <= request | buttons}\\ \hline
-2. Serve & standing at a floor: clear that floor's inside button and the call in my direction; if nobody is ahead, clear both calls here\\ \hline
-3. Choose & standing with the door closed: go to the farthest request in my direction, or turn around\\ \hline
-4. Move & if \tw{stop}: stay here; else if moving and the door is closed: \tw{ps} $\pm 1$\\ \hline
-\end{pts}
+\begin{itemize}
+  \item \textbf{1. Remember}: every button press is saved in \tw{request}, \tw{req\_up} and \tw{req\_down} with an OR: \tw{request <= request | buttons}.
+  \item \textbf{2. Serve}: when the lift is at a floor, it clears that floor's inside button and the call in its direction. If nobody is ahead, it clears both calls there.
+  \item \textbf{3. Choose}: when the lift stands with the door closed, it picks the farthest request in its direction. If there is none, it turns around.
+  \item \textbf{4. Move}: if \tw{stop} is 1, the lift stays. Else, if it is moving and the door is closed, \tw{ps} goes up or down by 1.
+\end{itemize}
 
 \begin{tipbox}[Why remember the buttons?]
-A button is pressed for one clock only. Without memory, a press while the lift is moving is lost. With \tw{request}, \tw{req\_up} and \tw{req\_down}, every press waits until its floor is served.
+A button is high for only one clock. Without memory, a press made while the lift is moving is lost. With \tw{request}, \tw{req\_up} and \tw{req\_down}, every press waits until its floor is served.
 \end{tipbox}
 
 % ------------------------------------------------------------------
@@ -107,27 +109,28 @@ A button is pressed for one clock only. Without memory, a press while the lift i
 
 \sub{1. Going up to floor 3}
 \shot{wave_1_up_to_3.png}
-\begin{pts}
-What I pressed & 3F inside the lift, with the door closed\\ \hline
-What the lift did & picked floor 3 as its target (\tw{ns} = 3), then moved 1, 2, 3, one floor per clock\\ \hline
-At floor 3 & \tw{moving} goes to 0 and the request \tw{1000} is cleared\\ \hline
-\end{pts}
+\begin{itemize}
+  \item \textbf{Input}: 3F is pressed inside the lift, and the door is closed.
+  \item \textbf{Target}: \tw{ns} becomes 3.
+  \item \textbf{Move}: the lift goes to floor 1, 2, then 3, one floor per clock.
+  \item \textbf{At floor 3}: \tw{moving} becomes 0, and the request \tw{1000} is cleared.
+\end{itemize}
 
 \sub{2. Waiting with the door open, then going down to floor 1}
 \shot{wave_2_down_to_1.png}
-\begin{pts}
-Door open & the lift stays at floor 3, even with a new request waiting\\ \hline
-Door closed & it turns down (\tw{dir\_up} = 0) and goes 3, 2, 1\\ \hline
-At floor 1 & the inside button and the DOWN call at floor 1 are both cleared\\ \hline
-\end{pts}
+\begin{itemize}
+  \item \textbf{Door open}: the lift stays at floor 3, even though a new request is waiting.
+  \item \textbf{Door closed}: the lift turns down (\tw{dir\_up} = 0) and goes 3, 2, 1.
+  \item \textbf{At floor 1}: the inside button and the DOWN call at floor 1 are both cleared.
+\end{itemize}
 
 \sub{3. Stopping on the way}
 \shot{wave_3_stop_on_way.png}
-\begin{pts}
-What I pressed & 2F and 3F inside, and a DOWN call at floor 2\\ \hline
-Going up & the lift stops at floor 2 (\tw{stop} = 1) because someone inside pressed 2, then goes on to 3\\ \hline
-Turning back & nobody is above, so it turns down and stops at floor 2 for the DOWN call\\ \hline
-End & all request registers are back to \tw{0000}\\ \hline
-\end{pts}
+\begin{itemize}
+  \item \textbf{Input}: 2F and 3F are pressed inside, and there is a DOWN call at floor 2.
+  \item \textbf{Going up}: the lift stops at floor 2 (\tw{stop} = 1) because 2F was pressed inside. Then it goes on to floor 3.
+  \item \textbf{Turning back}: nobody is above, so the lift turns down and stops at floor 2 for the DOWN call.
+  \item \textbf{End}: all request registers are back to \tw{0000}.
+\end{itemize}
 
 \end{document}
